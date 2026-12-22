@@ -112,7 +112,7 @@ uvicorn app:app --reload
 ## 测试
 
 ```bash
-pytest -q
+python -m pytest -q
 ```
 
 后端测试使用模拟模型响应，不访问真实模型、不消耗 API 额度。
