@@ -2,6 +2,12 @@
 
 数据驱动的增肌减脂动态规划 Web 应用，并支持 **自然语言记录 + 大模型 Function Calling + 本地结构化工具执行**。
 
+## Live Demo
+
+https://lingzehui.github.io/lean-pilot/
+
+GitHub Pages 为静态演示，使用本地规则 Agent；完整大模型工具调用请按下方说明启动 FastAPI 后端。
+
 ## 项目亮点
 
 - **滚动规划**：使用 7/14 日窗口观察体重、饮食、训练和恢复趋势，小步修正次日计划。
