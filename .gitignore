@@ -1,0 +1,12 @@
+.env
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+backups/
+*-备份-*.json
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
