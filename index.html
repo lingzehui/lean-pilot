@@ -223,7 +223,9 @@
     .exercise-row-head strong { font-size: 11px; color: var(--muted); }
     .remove-row { border: 0; background: transparent; color: var(--red); padding: 2px; }
     .exercise-fields { display: grid; grid-template-columns: 1.5fr repeat(4,1fr); gap: 8px; }
-    .exercise-fields input { min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: #fff; }
+    .exercise-fields input, .exercise-fields select { min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: #fff; color: var(--ink); }
+    .exercise-name-control { display: grid; gap: 6px; }
+    .exercise-name-control input[hidden] { display: none; }
     .exercise-fields label { display: block; font-size: 9px; color: var(--muted); margin-bottom: 3px; }
     .form-hint { color: var(--muted); font-size: 10px; margin-top: 9px; }
     .toast { position: fixed; z-index: 200; left: 50%; bottom: 28px; transform: translate(-50%,20px); background: #142c24; color: #fff; border-radius: 12px; padding: 11px 17px; font-size: 12px; opacity: 0; pointer-events: none; transition: .25s; box-shadow: 0 10px 35px rgba(0,0,0,.2); }
@@ -936,12 +938,27 @@
       });
       openModal('dailyModal');
     }
+    const exerciseCatalog = [
+      { group: '胸部', items: ['杠铃卧推', '上斜哑铃卧推', '平板哑铃卧推', '哑铃飞鸟', '俯卧撑', '双杠臂屈伸'] },
+      { group: '背部', items: ['高位下拉', '引体向上', '坐姿划船', '杠铃划船', '单臂哑铃划船'] },
+      { group: '腿部与臀部', items: ['高杠深蹲', '腿举', '罗马尼亚硬拉', '传统硬拉', '保加利亚分腿蹲', '臀推', '坐姿腿弯举', '腿屈伸', '站姿提踵'] },
+      { group: '肩部', items: ['坐姿哑铃推举', '哑铃侧平举', '俯身飞鸟', '面拉'] },
+      { group: '手臂', items: ['哑铃弯举', '杠铃弯举', '绳索下压', '仰卧臂屈伸'] },
+      { group: '核心', items: ['卷腹', '悬垂举腿', '死虫式'] }
+    ];
+    const catalogExerciseNames = new Set(exerciseCatalog.flatMap(group => group.items));
+    function exerciseOptions(selected) {
+      return exerciseCatalog.map(group => `<optgroup label="${group.group}">${group.items.map(name => `<option value="${escapeHtml(name)}" ${name === selected ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</optgroup>`).join('');
+    }
     function addExerciseRow(data = {}) {
       const row = document.createElement('div'); row.className = 'exercise-row';
       const index = $$('.exercise-row', $('#exerciseEditor')).length + 1;
+      const initialName = String(data.name || '');
+      const isCustom = Boolean(initialName && !catalogExerciseNames.has(initialName));
+      const selected = isCustom ? '__custom__' : initialName;
       row.innerHTML = `<div class="exercise-row-head"><strong>动作 ${index}</strong><button type="button" class="remove-row" data-remove-row title="删除动作">${icon('trash')}</button></div>
         <div class="exercise-fields">
-          <div><label>动作名称</label><input name="name" required placeholder="如：杠铃卧推" value="${escapeHtml(data.name || '')}"></div>
+          <div class="exercise-name-control"><label>动作名称</label><select name="exerciseSelect" data-exercise-select required><option value="" disabled ${selected ? '' : 'selected'}>请选择动作</option>${exerciseOptions(selected)}<option value="__custom__" ${isCustom ? 'selected' : ''}>自定义动作（手动输入）</option></select><input name="customName" type="text" maxlength="40" placeholder="输入自定义动作名称" aria-label="自定义动作名称" value="${isCustom ? escapeHtml(initialName) : ''}" ${isCustom ? 'required' : 'hidden'}></div>
           <div><label>重量 kg</label><input name="weight" type="number" min="0" max="1000" step="0.5" required value="${data.weight ?? ''}"></div>
           <div><label>每组次数</label><input name="reps" type="number" min="1" max="100" step="1" required value="${data.reps ?? ''}"></div>
           <div><label>组数</label><input name="sets" type="number" min="1" max="30" step="1" required value="${data.sets ?? ''}"></div>
@@ -955,6 +972,16 @@
       openModal('workoutModal');
     }
     function openSettings() { $('#settingGoal').value = state.profile.goal; $('#settingProtein').value = state.profile.proteinRatio; openModal('settingsModal'); }
+
+    document.addEventListener('change', event => {
+      const select = event.target.closest('[data-exercise-select]');
+      if (!select) return;
+      const customInput = $('[name="customName"]', select.closest('.exercise-row'));
+      const isCustom = select.value === '__custom__';
+      customInput.hidden = !isCustom;
+      customInput.required = isCustom;
+      if (isCustom) customInput.focus();
+    });
 
     document.addEventListener('click', event => {
       const viewBtn = event.target.closest('[data-view]');
@@ -1015,10 +1042,14 @@
     $('#workoutForm').addEventListener('submit', event => {
       event.preventDefault(); const date = $('#workoutDate').value;
       if (!date || date > localISO()) { showToast('请选择今天或过去的有效训练日期'); return; }
-      const entries = $$('.exercise-row', $('#exerciseEditor')).map(row => ({
-        id: uid(), date, name: $('[name="name"]', row).value.trim(), weight: Number($('[name="weight"]', row).value),
-        reps: Number($('[name="reps"]', row).value), sets: Number($('[name="sets"]', row).value), rir: num($('[name="rir"]', row).value)
-      }));
+      const entries = $$('.exercise-row', $('#exerciseEditor')).map(row => {
+        const selected = $('[name="exerciseSelect"]', row).value;
+        const name = selected === '__custom__' ? $('[name="customName"]', row).value.trim() : selected;
+        return {
+          id: uid(), date, name, weight: Number($('[name="weight"]', row).value),
+          reps: Number($('[name="reps"]', row).value), sets: Number($('[name="sets"]', row).value), rir: num($('[name="rir"]', row).value)
+        };
+      });
       if (!entries.length || entries.some(x => !x.name || !validNum(x.weight) || x.reps <= 0 || x.sets <= 0)) { showToast('请完整填写动作、重量、次数和组数'); return; }
       leaveDemoIfNeeded(); state.workouts.push(...entries); persist(); closeModal('workoutModal'); renderAll(); showToast(`已保存 ${entries.length} 个动作`);
     });
